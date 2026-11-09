@@ -10,23 +10,25 @@ without a device observation stays labelled as a claim.
 
 ## Now — correctness
 
-- [ ] **55E7QTUK: resolver rescue first, then the 1.0.5 rebuild.** The
-      evening's sttc-\* widening (the static art tier still serving
-      top-row/tile ads, found live via dnsmasq `--log-queries`) went on
-      the TV as package 1.0.5, but that postinst had a broken
-      restart-always edit — it killed the running dnsmasq and never
-      relaunched it, so **the resolver may currently be down**
-      (`pidof dnsmasq` empty; `resolv.conf` lane state unverified). The
-      on-TV `dnsblock.conf` already carries the sttc hosts, so the
-      rescue is a manual dnsmasq relaunch from `/APPS/.re_sshd` (mirror
-      the stage's flags), then verify `rsc-ads` AND `sttc-bas`
-      NXDOMAIN. The builder tree (uncommitted) carries the fixed
-      `else`-branch restart semantics + the `tr` PATH fix — **rebuild,
-      `sh -n` the extracted postinst, then reinstall** so upgrades can
-      never strand the resolver again. Keep the stage-order rules
-      (mv before gates, `--no-daemon`, `--arch mtk9603`,
-      safe-degrade restore). *Handoff, with flags and one-liners:
-      docs/models/55E7QTUK/V0000.09.09D.P1001/HANDOFF.md.*
+- [x] **55E7QTUK: resolver rescue first, then the 1.0.5 rebuild.** *done
+      2026-11-09 evening. Rescue relaunch verified first (benign
+      resolves through upstream; `rsc-ads`, `sttc-bas`, `sttc-az` all
+      NXDOMAIN; lane W had held through the outage). The fixed 1.0.5
+      was rebuilt, `sh -n`-verified on the real packaged postinst, and
+      deployed via `opkg install --force-reinstall` (same-version
+      install no-ops without `--force`). Restart-always proven live:
+      the postinst killed the rescue pid and relaunched a fresh
+      dnsmasq (8134 → 8774), so the kill-without-relaunch failure
+      cannot recur from this tree. Two corrections to the earlier
+      diagnosis: the postinst is a file at the CONTROL root of the
+      IPK (`ar x` → `postinst`) — `sh -n` with an empty path parses
+      stdin and "passes" without checking anything; and the `tr`
+      "PATH fix" was a misdiagnosis — the vendor busybox has no `tr`
+      applet at all, so the builder now simply drops the pipe (deploy
+      with the next bump; "block reply:" stays cosmetically empty
+      until then).*
+      *Record: docs/models/55E7QTUK/V0000.09.09D.P1001/findings/10.*
+
 - [ ] **55E7QTUK `re.installer` 1.0.6: shrink the resolver's post-boot
       window.** Root-scoped stages land lane W ~40–90 s after a cold
       boot, so the UI renders ads first ("filtering stopped working"

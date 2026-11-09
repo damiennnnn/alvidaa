@@ -8,40 +8,53 @@ intermittent failure states. Read
 [findings/10](findings/10-boot-rearm-and-boot-window.md) first — they
 carry the full record; this file is the operational brief.
 
-## State correction (added later the same evening — read this first)
+## State — CLOSED OUT (updated late evening 2026-11-09; read this first)
 
-While widening the block after the owner reported ads still visible on
-re-render, a **sttc-\*** static-art tier was identified (verified live
-via dnsmasq `--log-queries`: `sttc-az-recommend-ui` and `sttc-bas`,
-CNAME'd to cdn77) and added to `ADSFW_HOSTS`. Package 1.0.5 with the
-wider list went on the TV, but its postinst had a **broken
-restart-always edit: it killed the running dnsmasq and never
-relaunched it** (the start code sat behind an `elif` mark). Net state
-at handoff:
+The broken-1.0.5 outage below is **resolved and regression-proofed**;
+the wider sttc block plus the fixed restart semantics are live.
 
-- `pidof dnsmasq` = **empty** — the resolver is, or may resolve to,
-  down; `resolv.conf` lane state **unknown** (loopback or rewritten by
-  the DHCP lease script — read it first).
-- The owner reports the TV **still has internet** — do not trust that
-  as "DNS works"; it may be a DHCP rewrite or app-side cached lookups.
-  Probe with `cat /etc/resolv.conf` + `pidof dnsmasq` before anything.
-- The on-TV `dnsblock.conf` (deployed by the 1.0.5 data tree) ALREADY
-  carries the sttc hosts — **relaunching dnsmasq is all that's needed**
-  to get the widened block live:
-  `ssh … 'cd /APPS/.re_sshd && ./dnsmasq --no-daemon --listen-address 127.0.0.1 --port 53 --resolv-file=$D/resolv.conf.orig --conf-file=$D/dnsblock.conf --log-facility…'`
-  (mirror the exact flags from the stage in
-  `tools/u7q/scripts/make_min_installer.py`), then verify
-  `nslookup rsc-ads` and `nslookup sttc-bas` both NXDOMAIN.
-- The `tools/u7q/scripts/make_min_installer.py` tree (uncommitted)
-  carries the **fixed** 1.0.5: `else`-branch restart semantics (kill
-  if-running, then always start), plus the `tr` PATH fix and the sttc
-  tier. **The fixed build was never built nor sh -n-verified nor
-  deployed** — the next agent rebuilds, verifies `sh -n` on the
-  extracted postinst, and reinstalls (one-SSH opkg with
-  `LD_LIBRARY_PATH=/usr/local/lib`). That closes the risk that a future
-  package upgrade leaves the TV resolver-less again.
-- Root SSH answered throughout the evening; assume it stays up but
-  re-sweep per the TV facts below.
+- **The outage's shape** (for the record): 1.0.5 (sttc-widened) had a
+  broken restart-always edit — postinst killed the running dnsmasq and
+  never relaunched it. At rescue time lane W had **held**
+  (`resolv.conf` = `nameserver 127.0.0.1`; the DHCP lease script never
+  rewrote it) while dnsmasq was dead (no pid, nothing on :53) — the
+  system resolver pointed at a dead listener.
+- **Rescue** was a plain relaunch with the stage's exact flags from
+  `/APPS/.re_sshd`, then verified: benign resolve through upstream
+  (`vidaa-base-auth-eu` → 131.189.128.123) and **`rsc-ads`,
+  `sttc-bas`, `sttc-az-recommend-ui` all NXDOMAIN** — the widened
+  block live.
+- **Fixed 1.0.5 deployed**: rebuilt from the builder, packaged
+  postinst `sh -n`-clean (on the **real file** — see the trap below),
+  md5-matched transfer
+  (`0ecd1954c990ecef3144f737491a4cbc`), then
+  `opkg install --force-reinstall` ("Reinstalling… Configuring… opkg
+  install succcess"). Packaging traps: the postinst is a file at the
+  IPK's **control root** (`ar x <ipk>` → `./postinst`), and `sh -n`
+  with an empty path silently parses stdin and "passes"; and
+  **same-version reinstall needs `--force-reinstall`** (plain install
+  no-ops on an equal version).
+- **Restart-always proven live: dnsmasq pid 8134 → 8774.** The
+  postinst killed the rescue instance and relaunched fresh — the
+  kill-without-relaunch shape that stranded the resolver cannot recur
+  from this tree.
+- **`tr` correction**: the old "tr PATH fix" plan was a misdiagnosis —
+  the vendor busybox has **no `tr` applet at all** (rc=127 "applet not
+  found"). The builder now drops the pipe entirely (inert until the
+  next build; dnsfw's "block reply:" stays cosmetically empty until
+  then). See findings/10's corrected PATH-traps list + evening update.
+- **The adsfw belt at 5 rules is the revised steady state, not a
+  failure**: 3 freeze REJECTs (8.8.8.8, 8.8.4.4, 131.189.69.51 OTA) +
+  `evt` + `ter-jrnl` only. The blocked ad families never resolve, so
+  they never enter the belt; the earlier "3 freeze + 12 adsfw = 15"
+  numbers predate the DNS-block tier (details in findings/10's evening
+  update).
+
+Flat state for the record: `re.installer 1.0.5` (fixed postinst,
+`Architecture: mtk9603`) installed; `pub/installer_e.ipk` =
+`/APPS/installer_e.ipk` (the staged fixed build); resolver live on
+lane W; freeze + belt present; dropbear up. Root SSH answered
+throughout; still never remote-reboot this unit.
 
 ## TV facts
 
@@ -57,30 +70,27 @@ at handoff:
 - **Never remote-reboot this unit**: `busybox reboot -f` darkens the
   network stack (findings 09). Recovery from dark = owner mains cycle.
 
-## Earlier evening state (verified up to ~15:35)
+## Earlier evening state (verified up to ~15:35 — historical, see the state section)
 
 - Steady state was good: resolver live (lane W, NXDOMAIN on the
   version-2 ad families), OTA/DoH freeze REJECTs present, adsfw belt
   filling per boot, dropbear up after the mains cycle.
 - The re-render capture showed the version-3 `sttc-*` tier still
   serving artwork (top row + tiles) while the version-2 names were
-  already NXDOMAIN — that is why the block was widened (see the
-  correction above).
-- **The ~1-minute boot window** stands: ads render before root-scoped
-  stages land (findings/10 has the design options — lane-W-early vs a
-  longer verify window).
-- `re.installer 1.0.5` (the sttc-widened build with the broken restart
-  block) is on-device; the IPK staged at `pub/installer_e.ipk`
-  (gitignored) mirrors it and `/APPS/installer_e.ipk` on the TV.
-  `version 1.0.4` references elsewhere in these docs predate the
-  evening's bump.
+  already NXDOMAIN — that is why the block was widened.
+- The one-page bump to the broken 1.0.5 and its rescue/close-out are
+  recorded in the state section above; `version 1.0.4` references in
+  these docs predate the evening's bump.
 
 ## Open threads (next session, ordered)
 
 1. **Boot-window design decision** — findings 10 "Design options"
-   section; if lane W moves earlier in the postinst, bump the package
-   to 1.0.5, keep all the stage-order rules (mv before gates,
-   `--no-daemon`, `--arch mtk9603`) and the safe-degrade path.
+   section (owner decides: lane-W-early vs a longer verify window vs
+   document-and-live). The 1.0.5 restart-always semantics are already
+   deployed and proven (pid 8134 → 8774), so a design change would be
+   a **1.0.6 bump**; keep all the stage-order rules (mv before gates,
+   `--no-daemon`, `--arch mtk9603`, safe-degrade restore) and drop the
+   `tr` pipe while in there (the builder already does).
 2. **re_sshd service `start()` never runs** (findings 09 #2) —
    `boot_marker.txt` ENOENT through boots; suspect
    `require(globalThis.PHOENIX_LIB + '/baseService.js')` at module top.
@@ -98,13 +108,21 @@ at handoff:
 
 ## Recipes (one-liners)
 
-- Re-arm over SSH:
-  `ssh -p 8008 … root@<ip> 'export LD_LIBRARY_PATH=/usr/local/lib:$PATH; opkg install /APPS/installer_e.ipk'`
+- Re-arm over SSH (include `--force-reinstall` when the staged IPK's
+  version equals the installed one — plain install no-ops):
+  `ssh -p 8008 … root@<ip> 'export LD_LIBRARY_PATH=/usr/local/lib:$PATH; opkg install --force-reinstall /APPS/installer_e.ipk'`
 - Page re-arm (no SSH): repo root → `python3 tools/probe-serve.py 8790`;
   then via the Pi server's `/api/open?url=<my-host>:8790/launcher/phase3-arm14.html?v=<fresh>`.
 - Teardown resolver: `/APPS/.re_sshd/dnsmasq-stop.sh` (over SSH).
 - Rebuild the IPK: `python3 tools/u7q/scripts/make_min_installer.py --arch mtk9603 "$(cat server/keys/e7qtv-root.pub)" /tmp/out.ipk`
   (needs `tools/u7q/bin/dnsmasq` — `tools/u7q/scripts/build_dnsmasq.sh`).
+- Verify a rebuilt IPK's postinst: `ar x <ipk>`, then
+  `sh -n ./postinst` **with a path** — the postinst sits at the
+  control root, and a bare `sh -n` parses stdin and always "passes".
+- Lookups/log checks on the TV (dropbear PATH has no `tail`; and the
+  vendor busybox has no `tr` applet at all): use
+  `B=/usr/local/bin/busybox; $B nslookup <host> 127.0.0.1`,
+  `$B tail -$n file`, `$B grep`, `$B md5sum file`.
 - Diagnostics from a browser page: `launcher/phase3-diag-e7q.html`
   (edit its read list per question), results append to
   `probe-report.json` in the serve cwd. The single-read page pattern is

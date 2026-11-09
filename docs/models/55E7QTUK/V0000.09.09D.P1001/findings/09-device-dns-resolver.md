@@ -6,7 +6,7 @@ domain-level resolver: **dnsmasq 2.91 (static armv7)** shipped by the
 `ADSFW_HOSTS`-derived families over loopback. Deployed and verified
 pre-reboot on this unit; the same-day caveat — **the boot re-arm lanes
 did not re-fire after the forced reboot**, so the resolver (and
-everything root-scoped) currently needs a manual re-arm; every failure
+everything root-scoped) needed a manual re-arm at the time; every failure
 state, evidence and probe is recorded below. Untracked-era artifacts:
 `tools/u7q/scripts/build_dnsmasq.sh` (zig crossbuild),
 `tools/u7q/bin/dnsmasq` (gitignored, built locally), the dns stage in

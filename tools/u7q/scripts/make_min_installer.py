@@ -284,7 +284,7 @@ mkdir -p "$D" 2>/dev/null
               sleep 6; RETRY=$((RETRY+1))
             done
             if [ "$OK" = 1 ]; then
-              BLK="$("$BUSY" nslookup rsc-ads.vidaahub.com 127.0.0.1 2>&1 | "$BUSY" head -2 | "$BUSY" tr '\n' ' ')"
+              BLK="$("$BUSY" nslookup rsc-ads.vidaahub.com 127.0.0.1 2>&1 | "$BUSY" head -2)"
               echo "dns verified via 127.0.0.1 (lane $LANE); block reply: $BLK"
             else
               echo "DNS DEGRADE: no upstream answer in 4 tries, restoring vendor lane"
