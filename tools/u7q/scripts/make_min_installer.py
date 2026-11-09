@@ -65,6 +65,12 @@ file-ul.vidaahub.com
 # TIER 2 - ad content + promo rows (home renders without sponsored content)
 rsc-ads.vidaahub.com
 rsc-mntz.vidaahub.com
+# TIER 3 - static art tier (sttc-*) - the UI's content hostnames are
+# sttc-<service>.vidaahub.com aliases onto RSC/cdn77; measured live via
+# dnsmasq --log-quests 2026-11-09 (the top row + tiles kept rendering
+# ads through these while the tier-2 names were already NXDOMAIN)
+sttc-az-recommend-ui.vidaahub.com
+sttc-bas.vidaahub.com
 recommend-ui-eu.vidaahub.com
 home-ui-eu.vidaahub.com
 layout-ui-eu.vidaahub.com
@@ -119,7 +125,7 @@ cat "$D/dnsfw-stop.log"
 """
 
 CONTROL = """Package: re.installer
-Version: 1.0.4
+Version: 1.0.5
 Architecture: @ARCH@
 AppId: re.installer
 AppName: re.installer
@@ -220,9 +226,16 @@ mkdir -p "$D" 2>/dev/null
         fi
         if [ ! -s "$D/resolv.conf.orig" ] && ! grep -q "nameserver 127.0.0.1" /etc/resolv.conf 2>/dev/null; then
           echo "dns skip: no vendor resolv.conf to capture"
-        elif "$BUSY" pidof dnsmasq >/dev/null 2>&1; then
-          echo "dns: dnsmasq already answering (pid $(cat "$D/dnsmasq.pid" 2>/dev/null))"
         else
+          # restart-always semantics: kill any running dnsmasq so the start
+          # below picks up the CURRENT dnsblock.conf (v1.0.4 skipped and
+          # served a stale list; the pidof-skip must not gate the start)
+          if "$BUSY" pidof dnsmasq >/dev/null 2>&1; then
+            kill $("$BUSY" pidof dnsmasq) 2>/dev/null
+            sleep 1
+            echo "dns: existing dnsmasq stopped for the current block file"
+          fi
+          LANE=""
           # clear a stale bind from an older boot first
           if "$BUSY" mount 2>/dev/null | grep -q "resolv.conf.la.*on /etc/resolv.conf"; then
               "$BUSY" umount /etc/resolv.conf 2>>"$DNSLOG"
@@ -271,7 +284,7 @@ mkdir -p "$D" 2>/dev/null
               sleep 6; RETRY=$((RETRY+1))
             done
             if [ "$OK" = 1 ]; then
-              BLK="$("$BUSY" nslookup rsc-ads.vidaahub.com 127.0.0.1 2>&1 | "$BUSY" head -2 | tr '\n' ' ')"
+              BLK="$("$BUSY" nslookup rsc-ads.vidaahub.com 127.0.0.1 2>&1 | "$BUSY" head -2 | "$BUSY" tr '\n' ' ')"
               echo "dns verified via 127.0.0.1 (lane $LANE); block reply: $BLK"
             else
               echo "DNS DEGRADE: no upstream answer in 4 tries, restoring vendor lane"

@@ -2,11 +2,46 @@
 
 A fresh agent session should land here after AGENTS.md. Work context:
 the 09.09D boot-persistent root unit's **device DNS resolver**
-(`re.installer 1.0.4`, dnsmasq over loopback) and the re-arm chain's
+(`re.installer`, dnsmasq over loopback) and the re-arm chain's
 intermittent failure states. Read
 [findings/09](findings/09-device-dns-resolver.md) +
 [findings/10](findings/10-boot-rearm-and-boot-window.md) first — they
 carry the full record; this file is the operational brief.
+
+## State correction (added later the same evening — read this first)
+
+While widening the block after the owner reported ads still visible on
+re-render, a **sttc-\*** static-art tier was identified (verified live
+via dnsmasq `--log-queries`: `sttc-az-recommend-ui` and `sttc-bas`,
+CNAME'd to cdn77) and added to `ADSFW_HOSTS`. Package 1.0.5 with the
+wider list went on the TV, but its postinst had a **broken
+restart-always edit: it killed the running dnsmasq and never
+relaunched it** (the start code sat behind an `elif` mark). Net state
+at handoff:
+
+- `pidof dnsmasq` = **empty** — the resolver is, or may resolve to,
+  down; `resolv.conf` lane state **unknown** (loopback or rewritten by
+  the DHCP lease script — read it first).
+- The owner reports the TV **still has internet** — do not trust that
+  as "DNS works"; it may be a DHCP rewrite or app-side cached lookups.
+  Probe with `cat /etc/resolv.conf` + `pidof dnsmasq` before anything.
+- The on-TV `dnsblock.conf` (deployed by the 1.0.5 data tree) ALREADY
+  carries the sttc hosts — **relaunching dnsmasq is all that's needed**
+  to get the widened block live:
+  `ssh … 'cd /APPS/.re_sshd && ./dnsmasq --no-daemon --listen-address 127.0.0.1 --port 53 --resolv-file=$D/resolv.conf.orig --conf-file=$D/dnsblock.conf --log-facility…'`
+  (mirror the exact flags from the stage in
+  `tools/u7q/scripts/make_min_installer.py`), then verify
+  `nslookup rsc-ads` and `nslookup sttc-bas` both NXDOMAIN.
+- The `tools/u7q/scripts/make_min_installer.py` tree (uncommitted)
+  carries the **fixed** 1.0.5: `else`-branch restart semantics (kill
+  if-running, then always start), plus the `tr` PATH fix and the sttc
+  tier. **The fixed build was never built nor sh -n-verified nor
+  deployed** — the next agent rebuilds, verifies `sh -n` on the
+  extracted postinst, and reinstalls (one-SSH opkg with
+  `LD_LIBRARY_PATH=/usr/local/lib`). That closes the risk that a future
+  package upgrade leaves the TV resolver-less again.
+- Root SSH answered throughout the evening; assume it stays up but
+  re-sweep per the TV facts below.
 
 ## TV facts
 
@@ -22,16 +57,23 @@ carry the full record; this file is the operational brief.
 - **Never remote-reboot this unit**: `busybox reboot -f` darkens the
   network stack (findings 09). Recovery from dark = owner mains cycle.
 
-## Current state (all verified this evening)
+## Earlier evening state (verified up to ~15:35)
 
-- Steady state goede: resolver live (dnsmasq 2816, lane W,
-  NXDOMAIN on the ad families), OTA/DoH freeze REJECTs present, adsfw
-  belt filling per boot, dropbear up after the mains cycle.
-- **The ~1-minute boot window**: ads render before root-scoped stages
-  land; the owner should know — a design decision is open (findings 10
-  lists three options).
-- `re.installer 1.0.4` on-device; IPK staged at `pub/installer_e.ipk`
-  (gitignored) and mirrored at `/APPS/installer_e.ipk` on the TV.
+- Steady state was good: resolver live (lane W, NXDOMAIN on the
+  version-2 ad families), OTA/DoH freeze REJECTs present, adsfw belt
+  filling per boot, dropbear up after the mains cycle.
+- The re-render capture showed the version-3 `sttc-*` tier still
+  serving artwork (top row + tiles) while the version-2 names were
+  already NXDOMAIN — that is why the block was widened (see the
+  correction above).
+- **The ~1-minute boot window** stands: ads render before root-scoped
+  stages land (findings/10 has the design options — lane-W-early vs a
+  longer verify window).
+- `re.installer 1.0.5` (the sttc-widened build with the broken restart
+  block) is on-device; the IPK staged at `pub/installer_e.ipk`
+  (gitignored) mirrors it and `/APPS/installer_e.ipk` on the TV.
+  `version 1.0.4` references elsewhere in these docs predate the
+  evening's bump.
 
 ## Open threads (next session, ordered)
 
