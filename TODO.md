@@ -10,6 +10,35 @@ without a device observation stays labelled as a claim.
 
 ## Now — correctness
 
+- [ ] **55E7QTUK `re.installer` 1.0.5: shrink the resolver's post-boot
+      window.** The dns stage lands lane W ~40–90 s after a cold boot,
+      so the UI renders ads first ("filtering stopped working" symptom;
+      resolves itself after a minute). Decide between lane-W-early (the
+      rewrite needs no DNS; keep the verify where it is) vs a longer
+      verify window (4×6 s → 10×15 s, protects slow Wi-Fi association
+      per the reference firmware notes). Either way keep the stage-order
+      rules (mv before gates, `--no-daemon`, `--arch mtk9603`,
+      safe-degrade restore) and fix the two PATH traps while in there:
+      bare `tr` and the `--pid-file`/`--no-daemon` gap (findings/10).
+      *Handoff: docs/models/55E7QTUK/V0000.09.09D.P1001/HANDOFF.md.*
+- [ ] **55A7KAU-blueprint `re_sshd` service: `start()` never runs on
+      55E7QTUK.** The module tops out at "module loaded"
+      (`/tmp/re_sshd_boot.log`, one line per boot) and
+      `.re_sshd/boot_marker.txt` is ENOENT through every boot — suspect
+      `require(globalThis.PHOENIX_LIB + '/baseService.js')` in the
+      module context on the 09.09D branch. Try a require-free index.js
+      (export a bare class with `start()`), written via the browser
+      lane, and watch the next boot's marker. This is the clean
+      boot-native persistence lane. *(Interesting-only: the equivalent
+      postinst lane fired again on the ~15:20 boot — findings/10 — so
+      the silence is context, not permanent.)*
+- [ ] **55E7QTUK: decide the v2 otaTest hook's fate.** The thin re-arm
+      wrapper sits at `/var/local/otaTest.sh` (v1 archived verbatim in
+      `otaTest.v1.bak`; `hook.off` = kill switch) but has produced no
+      `/APPS/.re_sshd/boot_hook.log` at any boot yet — the findings/04
+      exec-block may persist for the rc.local context even post-root.
+      If it still hasn't fired after two more boots, restore the v1
+      file from `.bak` and record the lane closed on this branch.
 - [x] **`scripts/report.py`** — a scaffolder for the report flow: prompt for
       model / firmware / SoC / region, validate the firmware string, append to
       `inventory.json`, run both generators, run `check.sh`. Turns a 40-minute

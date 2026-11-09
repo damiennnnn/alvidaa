@@ -36,3 +36,4 @@ tools/audio/dist/
 launcher/pub/installer.ipk
 launcher/pub/*.ipk
 /pub/
+/probe-report.json

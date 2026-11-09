@@ -43,7 +43,7 @@ day and cold-boot verified (findings 06); teardown in findings/05 and 06.
 | **`/etc/rc.d/rc.local` exists with the otaTest-hook stanza; `/etc/rc.local` absent** | micro-probe at the rcS-referenced paths | verified |
 | `/var/local/otaTest.sh` absent (hook lane free); `/APPS/euladpp/current/versionInfo.json` absent (lane unchecked on this branch — [07](findings/07-os-map-alternate-avenues.md)) | micro-probe + root re-read | verified |
 | Device resolver: dnsmasq 2.91 static armv7 over loopback, `address=` block on the adsfw families, lane W (`/etc/resolv.conf` symlink → rw `/var/local/etc`), NXDOMAIN verified | postinst stage (re.installer 1.0.4) + `nslookup` probes, 2026-11-09 (findings [09](findings/09-device-dns-resolver.md)) | verified |
-| Boot re-arm after forced reboot: serviceList service loads but never starts (`boot_marker` ENOENT), otaTest hook exec blocked, superwatch 53/54 replies 0 with no install; `reboot -f` darkens the network stack | page-lane diagnostic reads + installer_log mtimes, 2026-11-09 | verified |
+| Re-arm states: intermittent — serviceList `start()` silent on some boots (`boot_marker` ENOENT), otaTest hook exec blocked, superwatch 53/54 accepted-then-stalled (empty `/tmp/ipk_install_result`), then fired again on a later boot; `reboot -f` darkens the network stack (mains cycle = recovery); resolver + freeze return ~40–90 s after a cold boot (the "ads in the first minute" window) | page-lane diagnostics + root reads, 2026-11-09 (findings [09](findings/09-device-dns-resolver.md), [10](findings/10-boot-rearm-and-boot-window.md)) | verified |
 | v4 wire: `POST localhost:9009/service/hiutils` `{"api","args"}`; phoenix binary under `/APPS`, script `jsservice.basic/phoenix.server.js` | XHR prototype patch + stir | verified |
 | Page host: uid/gid 314, groups with **616 + 713**, `CapEff 0` | `../proc/self/{cmdline,status}` | verified |
 
@@ -82,7 +82,11 @@ ad/telemetry block, boot-native on every cold boot;
 (lane W, NXDOMAIN on the ad families), the deploy recipe, and the
 same-day boot re-arm failure states (serviceList silent, hook
 exec-blocked, superwatch silent, bad reboot recipe) with the recovery
-playbook.
+playbook; [10](findings/10-boot-rearm-and-boot-window.md) — the re-arm
+lane firing again on later boots, the ~1-minute post-boot ad window and
+its design options, and the cosmetic PATH traps.
+
+**Operational brief for a fresh session:** [HANDOFF.md](HANDOFF.md).
 
 Root re-arms at every cold boot through the `re_sshd` serviceList
 autostart (the 75U8QTUK route, owner mains-cycle verified), and the
