@@ -50,11 +50,19 @@ the wider sttc block plus the fixed restart semantics are live.
   numbers predate the DNS-block tier (details in findings/10's evening
   update).
 
-Flat state for the record: `re.installer 1.0.5` (fixed postinst,
-`Architecture: mtk9603`) installed; `pub/installer_e.ipk` =
-`/APPS/installer_e.ipk` (the staged fixed build); resolver live on
-lane W; freeze + belt present; dropbear up. Root SSH answered
-throughout; still never remote-reboot this unit.
+Flat state for the record: **`re.installer 1.0.6`** installed
+(differential vs the fixed 1.0.5: a fourth blocking tier
+`crtv-mntz.vidaahub.com` — the third-generation static-art family,
+found serving live via the logged resolver minutes after tiers 1–3
+verified NXDOMAIN; hunt method + evidence in
+[findings/11](findings/11-the-tier-ladder.md) — plus `--log-queries`
+now staged in the resolver launch, so query/reply traffic lands in
+`$D/dnsmasq.log` continuously and the next tier huntable without an
+instrumented relaunch; md5 `c92ba5bad8997bbb2e23f7eedbe605e6`,
+`pub/installer_e.ipk` = `/APPS/installer_e.ipk`). Resolver live on
+lane W (pid 13938 after the postinst re-run), all four tiers NXDOMAIN,
+freeze + belt present, dropbear up. Root SSH answered throughout;
+still never remote-reboot this unit.
 
 ## TV facts
 
@@ -87,8 +95,9 @@ throughout; still never remote-reboot this unit.
 1. **Boot-window design decision** — findings 10 "Design options"
    section (owner decides: lane-W-early vs a longer verify window vs
    document-and-live). The 1.0.5 restart-always semantics are already
-   deployed and proven (pid 8134 → 8774), so a design change would be
-   a **1.0.6 bump**; keep all the stage-order rules (mv before gates,
+   deployed and proven, so a design change would be a **1.0.7 bump**
+   (1.0.6 was paid for by the tier-4 widen — findings/11); keep all
+   the stage-order rules (mv before gates,
    `--no-daemon`, `--arch mtk9603`, safe-degrade restore) and drop the
    `tr` pipe while in there (the builder already does).
 2. **re_sshd service `start()` never runs** (findings 09 #2) —

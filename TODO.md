@@ -29,7 +29,7 @@ without a device observation stays labelled as a claim.
       until then).*
       *Record: docs/models/55E7QTUK/V0000.09.09D.P1001/findings/10.*
 
-- [ ] **55E7QTUK `re.installer` 1.0.6: shrink the resolver's post-boot
+- [ ] **55E7QTUK `re.installer` 1.0.7: shrink the resolver's post-boot
       window.** Root-scoped stages land lane W ~40–90 s after a cold
       boot, so the UI renders ads first ("filtering stopped working"
       symptom; resolves after a minute). Decide between lane-W-early
@@ -37,6 +37,16 @@ without a device observation stays labelled as a claim.
       longer verify window (4×6 s → 10×15 s, protects slow Wi-Fi
       association per the reference firmware notes) and fix the
       `--pid-file`/`--no-daemon` gap while in there (findings/10).
+      *(1.0.6 was paid for by the tier-4 widen, 2026-11-09 late
+      evening — see findings/11; the design change rides the next
+      bump.)*
+- [ ] **55E7QTUK: watch for a TIER 5.** The static-art/creative family
+      grew twice in one evening (`sttc-*` found ~15:35,
+      `crtv-mntz` found 16:10) with tiers 1–3 verified NXDOMAIN each
+      time — the resolver-vs-CDN arms race is structural, not a one-
+      off. With `--log-queries` now staged (1.0.6) the next tier
+      should surface in `dnsmasq.log` without any instrumented
+      relaunch. Hunt checklist: findings/11.
 - [ ] **55A7KAU-blueprint `re_sshd` service: `start()` never runs on
       55E7QTUK.** The module tops out at "module loaded"
       (`/tmp/re_sshd_boot.log`, one line per boot) and

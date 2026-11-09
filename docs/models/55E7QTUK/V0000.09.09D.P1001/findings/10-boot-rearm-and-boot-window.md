@@ -134,3 +134,5 @@ Every claim root-read live on the unit while it happened.
 - Staged artifacts for the record: `pub/installer_e.ipk` =
   `/APPS/installer_e.ipk`, md5
   `0ecd1954c990ecef3144f737491a4cbc` (fixed 1.0.5, 870192 bytes).
+  *(Superseded the same evening by 1.0.6 — tier 4 (`crtv-mntz`) + the
+  `--log-queries` staging — see [11-the-tier-ladder.md](11-the-tier-ladder.md).)*

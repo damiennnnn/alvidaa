@@ -67,10 +67,16 @@ rsc-ads.vidaahub.com
 rsc-mntz.vidaahub.com
 # TIER 3 - static art tier (sttc-*) - the UI's content hostnames are
 # sttc-<service>.vidaahub.com aliases onto RSC/cdn77; measured live via
-# dnsmasq --log-quests 2026-11-09 (the top row + tiles kept rendering
+# dnsmasq --log-queries 2026-11-09 (the top row + tiles kept rendering
 # ads through these while the tier-2 names were already NXDOMAIN)
 sttc-az-recommend-ui.vidaahub.com
 sttc-bas.vidaahub.com
+# TIER 4 - creative/static art serving family (crtv-mntz, the rsc-mntz
+# naming pattern again); CNAME'd to 1848524521.rsc.cdn77.org, the same
+# cdn77 strip the sttc tier uses. Found live via dnsmasq --log-queries
+# 2026-11-09 16:10 after the owner reported ads still visible with
+# tiers 1-3 verified NXDOMAIN.
+crtv-mntz.vidaahub.com
 recommend-ui-eu.vidaahub.com
 home-ui-eu.vidaahub.com
 layout-ui-eu.vidaahub.com
@@ -125,7 +131,7 @@ cat "$D/dnsfw-stop.log"
 """
 
 CONTROL = """Package: re.installer
-Version: 1.0.5
+Version: 1.0.6
 Architecture: @ARCH@
 AppId: re.installer
 AppName: re.installer
@@ -276,8 +282,8 @@ mkdir -p "$D" 2>/dev/null
             "$D/dnsmasq" --no-daemon --pid-file="$D/dnsmasq.pid" \
               --listen-address 127.0.0.1 --port $PORT \
               $RESOLV --conf-file="$D/dnsblock.conf" \
-              --log-facility="$D/dnsmasq.log" --local-service --cache-size=150 2>>"$DNSLOG" &
-            sleep 2
+              --log-facility="$D/dnsmasq.log" --local-service --cache-size=150 \
+              --log-queries 2>>"$DNSLOG" &            sleep 2
             OK=0; RETRY=0
             while [ $RETRY -lt 4 ]; do
               if "$BUSY" nslookup vidaa-base-auth-eu.vidaahub.com 127.0.0.1 >/dev/null 2>&1; then OK=1; break; fi
