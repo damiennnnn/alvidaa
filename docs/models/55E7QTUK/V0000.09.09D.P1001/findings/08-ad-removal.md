@@ -114,7 +114,24 @@ IPK all intact). What drifted over the long uptime:
   `selfinstall.html` loaded from the new origin — the registry now reads
   `http://192.168.0.167:8770/`.
 
-**Resilience option (not yet shipped):** the adsfw stage re-fires only at
-boot; for multi-week uptimes a periodic re-apply (e.g. a bounded refresh
-loop inside the `re_sshd` service start) would keep the ad set complete
-without reboots. Recorded as the next improvement, not deployed today.
+**Wiring regression found and fixed 2026-11-28 (the real 19-day drift).**
+The deeper layer: since the fork's later records moved the block to the
+on-device resolver (dnsmasq, [09](09-device-dns-resolver.md), tiers
+through [11](11-the-tier-ladder.md)), the ad kill lives at
+`nameserver 127.0.0.1`; the kernel REJECTs are the belt. Root and the
+resolver never died — what churned was **lane W**: DHCP rewrote
+`/var/local/etc/resolv.conf` (the `/etc` symlink target) back to the
+router mid-uptime, so the vendor's apps bypassed the resolver and the
+ads returned while everything else stayed up. Re-applied lane W by hand
+(verified: tier names NXDOMAIN on the default path, benign auth host
+resolves). The durable fix shipped the same hour: a **wiring self-heal
+watch loop** added to the `re_sshd` service (`source/re_sshd/index.js`
+in this guide carries the deployed copy) — every 30 min it reads the
+wiring file (world-readable) and, if `127.0.0.1` is gone or dropbear's
+8008 LISTEN disappeared, fires one re-arm (`54`+`53` through the
+superwatch socket), which re-runs the root postinst: lane W re-wired,
+freeze + adsfw re-applied, dropbear/dnsmasq restarted. uid 314 cannot
+write the root-owned wiring file (other=r--), so the re-arm path — not
+a direct rewrite — is the correct mechanism. Live at next boot; the
+iptables belt restore from earlier today (20 REJECTs) stays as
+backstop.
