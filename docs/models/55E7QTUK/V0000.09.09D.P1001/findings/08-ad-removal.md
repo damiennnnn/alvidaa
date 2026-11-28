@@ -89,3 +89,32 @@ The ad-removal state is now boot-native, no-manual-work: every cold boot re-fire
 > every-boot re-arm lanes stopped firing after the forced-reboot test,
 > so the resolver + this stage currently need a manual `opkg` re-arm
 > until the service/hook contexts are patched (recovery playbook in 09).
+
+## 19-day drift annex (2026-11-28, uptime 18.9 days)
+
+Root **persisted and stayed live** the whole time (dropbear running since
+the 2026-11-09 boot; `re_sshd` serviceList entry, service dir, installer
+IPK all intact). What drifted over the long uptime:
+
+- **The ad rules churned down** from the boot-time 17 to 5 OUTPUT
+  REJECTs (the 3 freeze rules + 2 ad IPs the last small resolve loop
+  re-added). The vendor's firewall maintenance is the suspect for the
+  ad-half loss over multi-week uptimes; the freeze half survives because
+  the postinst re-applies it on every install event. Fix applied
+  2026-11-28: the resolve+insert loop re-run as root over the full
+  14-host list — OUTPUT REJECTs back to **20** (3 freeze + 17 ad v4
+  rules; the extra 3 vs the original 15 are new CDN A-records the hosts
+  picked up since 11-09: `20.170.91.169` for the UI family and
+  additional `216.137.44.x` sport edges).
+- **The launcher lane died with the Mac, not the TV**: the server was
+  down (20 days of Mac sleep) and the Mac's DHCP address moved
+  `.195 → .167` — the Home tile pointed at the dead address. Fixed per
+  the DEPLOY.md host-move rule: server restarted (tokens auto-refreshed
+  after the 2-day access window; refresh-token path worked), then
+  `selfinstall.html` loaded from the new origin — the registry now reads
+  `http://192.168.0.167:8770/`.
+
+**Resilience option (not yet shipped):** the adsfw stage re-fires only at
+boot; for multi-week uptimes a periodic re-apply (e.g. a bounded refresh
+loop inside the `re_sshd` service start) would keep the ad set complete
+without reboots. Recorded as the next improvement, not deployed today.
